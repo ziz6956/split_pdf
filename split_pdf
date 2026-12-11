@@ -1,0 +1,57 @@
+from pathlib import Path
+from pypdf import PdfReader, PdfWriter
+
+
+def split_pdf_file(pdf_path: Path, chunk_size: int = 200) -> None:
+    out_dir = pdf_path.parent / f"parts_{chunk_size}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    reader = PdfReader(str(pdf_path))
+    total_pages = len(reader.pages)
+
+    if total_pages == 0:
+        print(f"Пропущен пустой файл: {pdf_path.name}")
+        return
+
+    part_num = 1
+    for start in range(0, total_pages, chunk_size):
+        end = min(start + chunk_size, total_pages)
+        writer = PdfWriter()
+
+        for idx in range(start, end):
+            writer.add_page(reader.pages[idx])
+
+        out_name = f"part{part_num:02d}_p{start + 1}-{end}.pdf"
+        out_file = out_dir / out_name
+
+        with out_file.open("wb") as f:
+            writer.write(f)
+
+        print(f"  -> {out_name} ({end - start} стр.)")
+        part_num += 1
+
+
+def run(target: str, chunk_size: int = 200) -> None:
+    path = Path(target)
+
+    if not path.exists():
+        print(f"Путь не найден: {path}")
+        return
+
+    if path.is_file() and path.suffix.lower() == ".pdf":
+        print(f"Обработка файла: {path.name}")
+        split_pdf_file(path, chunk_size=chunk_size)
+    elif path.is_dir():
+        pdf_files = sorted(path.glob("*.pdf"))
+        print(f"Найдено PDF-файлов: {len(pdf_files)}")
+        for pdf_file in pdf_files:
+            print(f"\nОбработка: {pdf_file.name}")
+            split_pdf_file(pdf_file, chunk_size=chunk_size)
+    else:
+        print("Укажите путь к .pdf файлу или к папке с .pdf файлами.")
+
+
+if __name__ == "__main__":
+    # Укажите путь к одному PDF-файлу или к папке с PDF:
+    # run(r"C:\path\to\file.pdf", chunk_size=200)
+    run(r"C:\path\to\file.pdf", chunk_size=200)
